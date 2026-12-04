@@ -95,14 +95,14 @@ p + p { margin-top: 1em; }
   background: var(--accent); color: var(--accent-ink);
   border: 1px solid transparent; border-radius: var(--radius);
   font-size: var(--step-body); font-weight: 700; letter-spacing: -0.01em; text-decoration: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(240, 112, 8, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px rgba(0, 0, 0, 0.28);
   transition: transform 160ms var(--ease-out), background-color 200ms ease, box-shadow 200ms ease;
 }
 .btn--small { height: 42px; padding: 0 18px; font-size: 0.94rem; }
 .btn--full { width: 100%; }
 .btn--dark {
   background: var(--stucco-ink); color: var(--ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(27, 21, 14, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.28);
 }
 .section-head { display: grid; gap: 16px; margin-bottom: clamp(32px, 4vw, 52px); }
 .section-head .lead-text { color: var(--muted); max-width: 56ch; }
@@ -114,7 +114,7 @@ p + p { margin-top: 1em; }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.btn--dark):hover {
     background: var(--accent-hover);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 24px rgba(240, 112, 8, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 22px rgba(0, 0, 0, 0.38);
   }
   .btn--dark:hover { background: #2D2419; }
   .btn:hover .roll > span { transform: translateY(-50%); }
