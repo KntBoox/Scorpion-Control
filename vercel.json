@@ -7,6 +7,9 @@
     }
   ],
   "routes": [
+    { "src": "^/index\\.html$", "status": 301, "headers": { "Location": "/" } },
+    { "src": "^/(services|areas|alternatives)$", "status": 301, "headers": { "Location": "/$1/" } },
+    { "src": "^/(services|areas|alternatives)/index\\.html$", "status": 301, "headers": { "Location": "/$1/" } },
     {
       "src": "/(.*)",
       "dest": "/$1"

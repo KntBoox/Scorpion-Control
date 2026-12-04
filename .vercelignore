@@ -1,0 +1,6 @@
+# Originals: the site serves the optimized set in public/img (rebuild with tools/build-images.py)
+/public/*.png
+/public/*.webp
+/tools
+/.taste-skill
+/.claude
