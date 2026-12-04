@@ -75,12 +75,15 @@ setTimeout(openHero, 1200);
 const nav = document.querySelector('[data-nav]');
 const toggle = nav.querySelector('.nav-toggle');
 let lastY = scrollY;
-addEventListener('scroll', () => {
+const onScroll = () => {
   const y = scrollY;
   const down = y > lastY && y > innerHeight * 0.6;
   if (!nav.classList.contains('nav--open')) nav.classList.toggle('nav--hidden', down);
+  nav.classList.toggle('nav--solid', y > 24); // clear over the hero photo, solid once the page moves
   lastY = y;
-}, { passive: true });
+};
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
 const setMenu = open => {
   nav.classList.toggle('nav--open', open);
@@ -93,61 +96,82 @@ nav.querySelectorAll('.nav-links a').forEach(a => a.addEventListener('click', ()
 addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('nav--open')) { setMenu(false); toggle.focus(); } });
 matchMedia('(min-width: 900px)').addEventListener('change', () => setMenu(false));
 
-/* ---------- Night: the blacklight torch ---------- */
-const uv = document.querySelector('[data-uv]');
-if (uv) {
-  const lit = uv.querySelector('.uv-lit');
-  let x = 0.22, y = 0.46, tx = x, ty = y;
-  let wander = !reduce, visible = false, raf = 0;
-  const paint = () => {
-    lit.style.setProperty('--x', `${(x * 100).toFixed(2)}%`);
-    lit.style.setProperty('--y', `${(y * 100).toFixed(2)}%`);
+/* ---------- Night: a blacklight sweep, driven by scroll ---------- */
+// The stage pins for two screens of scroll: the slit opens, the beam walks the wall and rocks counting
+// each scorpion it finds, then the whole wall lights. Reduced motion and no script keep the static, fully lit section.
+const night = document.querySelector('[data-night]');
+if (night && !reduce) {
+  night.classList.add('night--pin');
+  const $ = sel => night.querySelector(sel);
+  const track = $('.night-track'), stage = $('.night-stage'), frame = $('.night-frame'), uv = $('[data-uv]');
+  const lit = $('.uv-lit'), head = $('.night-head'), end = $('.night-end'), count = $('.night-count'), foundEl = $('[data-found]');
+  // Photo coordinates (0 to 1) of each glowing scorpion, and the beam's route: from the torch lens, over the rocks, up the wall.
+  const bugs = [[0.77, 0.19], [0.8, 0.32], [0.75, 0.47], [0.85, 0.56], [0.51, 0.66], [0.55, 0.64], [0.585, 0.645], [0.7, 0.75], [0.75, 0.8], [0.61, 0.825], [0.5, 0.915]];
+  const route = [[0.35, 0.5], [0.55, 0.65], [0.5, 0.9], [0.62, 0.82], [0.73, 0.77], [0.85, 0.56], [0.75, 0.47], [0.8, 0.32], [0.77, 0.19], [0.68, 0.55]];
+  const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+  const ramp = (p, a, b) => clamp((p - a) / (b - a));
+  const ease = t => t * t * (3 - 2 * t);
+  const along = t => {
+    const f = t * (route.length - 1), i = Math.min(route.length - 2, Math.floor(f)), u = f - i;
+    return [0, 1].map(k => route[i][k] + (route[i + 1][k] - route[i][k]) * u);
   };
-  const tick = now => {
-    if (wander) {
-      const t = now / 1000;
-      tx = 0.66 + 0.2 * Math.sin(t * 0.45);
-      ty = 0.58 + 0.2 * Math.sin(t * 0.7 + 1.2);
-    }
-    const k = reduce ? 1 : 0.12; // spring-ish follow: the beam has weight
-    x += (tx - x) * k;
-    y += (ty - y) * k;
-    paint();
-    const moving = Math.abs(tx - x) + Math.abs(ty - y) > 0.0005;
-    raf = visible && (wander || moving) ? requestAnimationFrame(tick) : 0;
+  const found = new Set();
+  let sx = route[0][0], sy = route[0][1], bx = sx, by = sy, aim = null, active = false, raf = 0;
+
+  const tick = () => {
+    const vw = stage.clientWidth, vh = stage.clientHeight, W = uv.offsetWidth, H = uv.offsetHeight;
+    const p = clamp(-track.getBoundingClientRect().top / (track.offsetHeight - vh));
+    const all = ease(ramp(p, 0.8, 0.9));
+    const [tx, ty] = along(ramp(p, 0.22, 0.8));
+    sx += (tx - sx) * 0.12; // the route point eases after the scroll: the beam has weight
+    sy += (ty - sy) * 0.12;
+    const [ax, ay] = aim || [sx, sy];
+    bx += (ax - bx) * 0.12;
+    by += (ay - by) * 0.12;
+
+    // The camera follows the route, so the beam stays on screen on a narrow phone.
+    const ox = clamp(vw / 2 - sx * W, vw - W, 0), oy = clamp(vh / 2 - sy * H, vh - H, 0);
+    uv.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0)`;
+    frame.style.clipPath = `inset(${(46 * (1 - ease(ramp(p, 0, 0.14)))).toFixed(2)}% 0)`;
+    const r = Math.min(190, vw * 0.3) * ease(ramp(p, 0.1, 0.22)) + all * Math.hypot(W, H);
+    lit.style.setProperty('--x', `${(bx * 100).toFixed(2)}%`);
+    lit.style.setProperty('--y', `${(by * 100).toFixed(2)}%`);
+    lit.style.setProperty('--r', `${r.toFixed(1)}px`);
+
+    const out = ramp(p, 0.16, 0.24);
+    head.style.opacity = 1 - out;
+    head.style.transform = `translate3d(0, ${(-32 * out).toFixed(1)}px, 0)`;
+    const show = ramp(p, 0.88, 0.96);
+    end.style.opacity = show;
+    end.style.pointerEvents = show > 0.5 ? '' : 'none';
+    count.style.opacity = ramp(p, 0.2, 0.26);
+
+    if (p < 0.2) found.clear();
+    bugs.forEach((b, i) => { if (all > 0.5 || Math.hypot((b[0] - bx) * W, (b[1] - by) * H) < r * 0.55) found.add(i); });
+    const n = String(found.size).padStart(2, '0');
+    if (foundEl.textContent !== n) foundEl.textContent = n;
+
+    const moving = Math.abs(tx - sx) + Math.abs(ty - sy) + Math.abs(ax - bx) + Math.abs(ay - by) > 0.0005;
+    raf = active && moving ? requestAnimationFrame(tick) : 0;
   };
   const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
-  const clamp = v => Math.min(1, Math.max(0, v));
-  const aim = e => {
-    const r = uv.getBoundingClientRect();
-    wander = false;
-    tx = clamp((e.clientX - r.left) / r.width);
-    ty = clamp((e.clientY - r.top) / r.height);
-    start();
-  };
-  uv.addEventListener('pointermove', aim);
-  uv.addEventListener('pointerdown', aim);
-  uv.addEventListener('keydown', e => {
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    wander = false;
-    tx = clamp(tx + d[0] * 0.06);
-    ty = clamp(ty + d[1] * 0.06);
-    start();
-  });
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) start();
-  }).observe(uv);
-  if (reduce) { x = tx = 0.72; y = ty = 0.6; }
-  paint();
 
-  const tabs = document.querySelectorAll('.uv-tab');
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    uv.classList.toggle('uv--all', tab.dataset.mode === 'all');
-    tabs.forEach(t => t.setAttribute('aria-pressed', String(t === tab)));
-  }));
+  // A mouse can take the light during the sweep; the next scroll hands it back to the route.
+  let px = -1, py = -1;
+  if (finePointer.matches) {
+    stage.addEventListener('pointermove', e => {
+      if (e.clientX === px && e.clientY === py) return; // ignore the synthetic moves some browsers fire on scroll
+      px = e.clientX; py = e.clientY;
+      const box = uv.getBoundingClientRect();
+      aim = [clamp((px - box.left) / box.width), clamp((py - box.top) / box.height)];
+      start();
+    });
+    stage.addEventListener('pointerleave', () => { aim = null; start(); });
+  }
+  addEventListener('scroll', () => { aim = null; if (active) start(); }, { passive: true });
+  addEventListener('resize', start);
+  new IntersectionObserver(([entry]) => { active = entry.isIntersecting; if (active) start(); }).observe(track);
+  tick();
 }
 
 /* ---------- Season: mark this month ---------- */
